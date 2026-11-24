@@ -84,6 +84,8 @@ fn addC64Exe(b: *std.Build, sdk_dep: *std.Build.Dependency, sdk_src: []const u8,
             .target = target,
             .optimize = opt,
             .sanitize_c = .off,
+            .stack_protector = false,
+            .error_tracing = false,
         }),
     });
     exe.bundle_compiler_rt = false;
