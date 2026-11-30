@@ -33,7 +33,8 @@ pub fn build(b: *std.Build) void {
 
     const step = b.step("c64-hello", "Build C64 hello example");
     const c64 = buildPlatform(b, sdk_src, optimize);
-    const exe = addC64Exe(b, sdk_dep, sdk_src, c64, optimize, "hello", "src/hello.zig");
+    // This is where you specify your modules
+    const exe = addC64Exe(b, sdk_dep, sdk_src, c64, optimize);
 
     const install = b.addInstallArtifact(exe, .{ .dest_sub_path = "hello.prg" });
     step.dependOn(&install.step);
@@ -52,11 +53,62 @@ fn addTranslateC(b: *std.Build, options: std.Build.Step.TranslateC.Options) *std
     return tc;
 }
 
-fn addC64Exe(b: *std.Build, sdk_dep: *std.Build.Dependency, sdk_src: []const u8, libs: Libs, opt: std.builtin.OptimizeMode, name: []const u8, root_src: []const u8) *std.Build.Step.Compile {
+fn addC64Exe(b: *std.Build, sdk_dep: *std.Build.Dependency, sdk_src: []const u8, libs: Libs, opt: std.builtin.OptimizeMode) *std.Build.Step.Compile {
     const target = b.resolveTargetQuery(.{ .cpu_arch = .mos, .os_tag = .c64 });
+
+    const c64io_mod = b.addModule("c64io", .{
+        .root_source_file = b.path("src/c64io.zig"),
+        .target = target,
+        .optimize = opt,
+        .sanitize_c = .off,
+        .stack_protector = false,
+        .error_tracing = false,
+    });
+
+    const c64rnd_mod = b.addModule("c64rnd", .{
+        .root_source_file = b.path("src/c64rnd.zig"),
+        .target = target,
+        .optimize = opt,
+        .sanitize_c = .off,
+        .stack_protector = false,
+        .error_tracing = false,
+    });
+
+    const exe = b.addExecutable(.{
+        .name = "hello",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/hello.zig"),
+            .target = target,
+            .optimize = opt,
+            .sanitize_c = .off,
+            .stack_protector = false,
+            .error_tracing = false,
+            .imports = &.{
+                .{ .name = "c64io", .module = c64io_mod },
+                .{ .name = "c64rnd", .module = c64rnd_mod },
+            },
+        }),
+    });
+    exe.bundle_compiler_rt = false;
+    exe.lto = .none;
+    exe.forceUndefinedSymbol("__zig_call_main_section");
+    exe.forceUndefinedSymbol("main");
+    exe.forceUndefinedSymbol("puts");
+    // basic-header.S and unmap-basic.S replace INPUT(basic-header.o) / INPUT(unmap-basic.o).
+    exe.root_module.addAssemblyFile(sdk_dep.path("mos-platform/c64/basic-header.S"));
+    exe.root_module.addAssemblyFile(sdk_dep.path("mos-platform/c64/unmap-basic.S"));
+    exe.root_module.addObject(libs.crt0_obj);
+    exe.root_module.linkLibrary(libs.crt);
+    exe.root_module.linkLibrary(libs.crt0);
+    exe.root_module.linkLibrary(libs.c);
+    exe.root_module.linkLibrary(libs.printf);
+    exe.root_module.addObject(libs.mem);
 
     const wf = b.addWriteFiles();
     const libc_txt = addLibcTxt(b, wf, sdk_src, "c64");
+    exe.setLibCFile(libc_txt);
+    exe.root_module.link_libc = true;
+
     // Inline c64/link.ld + commodore/commodore.ld, replacing INPUT() directives with
     // addAssemblyFile calls below (lld INPUT() doesn't search -L paths for .o files).
     const wrapper_ld = wf.add("c64-wrapper.ld", b.fmt(
@@ -76,34 +128,6 @@ fn addC64Exe(b: *std.Build, sdk_dep: *std.Build.Dependency, sdk_src: []const u8,
         \\__stack = 0xD000;
         \\OUTPUT_FORMAT {{ SHORT(ORIGIN(ram)) TRIM(ram) }}
     , .{ sdk_src, sdk_src, sdk_src }));
-
-    const exe = b.addExecutable(.{
-        .name = name,
-        .root_module = b.createModule(.{
-            .root_source_file = b.path(root_src),
-            .target = target,
-            .optimize = opt,
-            .sanitize_c = .off,
-            .stack_protector = false,
-            .error_tracing = false,
-        }),
-    });
-    exe.bundle_compiler_rt = false;
-    exe.lto = .full;
-    exe.forceUndefinedSymbol("__zig_call_main_section");
-    exe.forceUndefinedSymbol("main");
-    exe.forceUndefinedSymbol("puts");
-    // basic-header.S and unmap-basic.S replace INPUT(basic-header.o) / INPUT(unmap-basic.o).
-    exe.root_module.addAssemblyFile(sdk_dep.path("mos-platform/c64/basic-header.S"));
-    exe.root_module.addAssemblyFile(sdk_dep.path("mos-platform/c64/unmap-basic.S"));
-    exe.root_module.addObject(libs.crt0_obj);
-    exe.root_module.linkLibrary(libs.crt);
-    exe.root_module.linkLibrary(libs.crt0);
-    exe.root_module.linkLibrary(libs.c);
-    exe.root_module.linkLibrary(libs.printf);
-    exe.root_module.addObject(libs.mem);
-    exe.setLibCFile(libc_txt);
-    exe.root_module.link_libc = true;
     exe.setLinkerScript(wrapper_ld);
 
     exe.root_module.addImport("mos_panic", b.createModule(.{
@@ -138,6 +162,8 @@ fn addC64Exe(b: *std.Build, sdk_dep: *std.Build.Dependency, sdk_src: []const u8,
         tc.addIncludePath(sdk_dep.path("mos-platform/common/include"));
         const cbm_mod = tc.createModule();
         exe.root_module.addImport("cbm", cbm_mod);
+        c64io_mod.addImport("cbm", cbm_mod);
+        c64rnd_mod.addImport("cbm", cbm_mod);
     }
     return exe;
 }
