@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Alexis H. Rivera
+// SPDX-License-Identifier: Apache-2.0
 const std = @import("std");
 
 pub fn rnd_lo_hi(lo: i8, hi: i8) i16 {
