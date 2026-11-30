@@ -13,6 +13,6 @@ I tried to adapt the build.zig from the mega65 examples but I was unable to prin
 There are two files that I copied from the zig-mos-examples repo: panic.zig and mem.s. I don't know if they are absolutely necessary to include or not
  (at least for this very simple example).
 
-The example in this repo is a simple hello world.
+The example in this repo is a simple "hello world".  Asks the user for how many random numbers to generate and print results to the screen.
 
 Zig is an interesting language that positions itself as a safer C alternative.  C64 programming seems like a appropriate use case for learning it.
