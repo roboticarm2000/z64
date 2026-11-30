@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Alexis H. Rivera
+// SPDX-License-Identifier: Apache-2.0
 const std = @import("std");
 const commodore = @import("cbm");
 
