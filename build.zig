@@ -218,7 +218,7 @@ pub fn buildPlatform(b: *std.Build, sdk_root: []const u8, opt: std.builtin.Optim
     });
     libc.root_module.addCSourceFiles(.{
         .root = .{ .cwd_relative = comm_dir },
-        .files = &.{ "abort.c", "cbm_k_bsout.c", "cbm_k_chrout.c", "chrout.c", "char-conv.c", "putchar.c", "getchar.c" },
+        .files = &.{ "abort.c", "cbm_k_bsout.c", "cbm_k_chrout.c", "chrout.c", "char-conv.c", "putchar.c", "getchar.c", "cbm_k_chrin.c" },
     });
     libc.root_module.addCSourceFiles(.{
         .root = .{ .cwd_relative = com_c_dir },
